@@ -1,0 +1,244 @@
+Comenzaremos a construir el backend con Express.js desde cero, siguiendo rigurosamente el plan que definimos. Cada paso incluirá los comandos y el código que necesitas.
+Fase 1: Configuración del Entorno y Estructura del Proyecto
+En esta fase, prepararemos el esqueleto de nuestra aplicación.
+Paso 1: Crear y Inicializar el Proyecto
+Abre tu terminal y ejecuta los siguientes comandos, uno por uno:
+code
+Bash
+# 1. Crea una carpeta para el proyecto y entra en ella
+mkdir gestor-tareas-api
+cd gestor-tareas-api
+
+# 2. Inicializa un proyecto de Node.js para crear el archivo package.json
+npm init -y
+Paso 2: Instalar Dependencias
+Ahora instalaremos los paquetes de Node.js que necesitamos.
+code
+Bash
+# 1. Instala las dependencias principales: express, cors, pg (para PostgreSQL) y dotenv
+npm install express cors pg dotenv
+
+# 2. Instala nodemon como una dependencia de desarrollo (solo la usaremos para programar)
+npm install -D nodemon
+express: El framework para construir el servidor.
+cors: Para permitir que tu app de Angular (que estará en un dominio diferente) pueda comunicarse con esta API.
+pg: El cliente de Node.js para interactuar con tu base de datos PostgreSQL en Supabase o Clever Cloud.
+dotenv: Para cargar variables de entorno (como las credenciales de la BD) desde un archivo .env.
+nodemon: Reinicia automáticamente el servidor cada vez que guardas un cambio en el código.
+Paso 3: Configurar el Script de Desarrollo
+Vamos a editar el archivo package.json para que sea más fácil iniciar nuestro servidor.
+Abre package.json y modifica la sección "scripts" para que se vea así:
+code
+JSON
+// package.json
+{
+  // ... otras propiedades
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "nodemon src/app.js"
+  },
+  // ... otras propiedades
+}
+Ahora, podrás iniciar tu servidor en modo desarrollo simplemente ejecutando npm run dev.
+Paso 4: Crear la Estructura de Carpetas y Archivos
+Ejecuta estos comandos en tu terminal para crear la arquitectura que planeamos:
+code
+Bash
+# 1. Crea la carpeta principal 'src' y sus subcarpetas
+mkdir -p src/controllers src/routes
+
+# 2. Crea los archivos vacíos donde escribiremos nuestro código
+touch src/app.js src/db.js src/controllers/task.controller.js src/routes/task.routes.js .env
+```¡Fase 1 completada! Ya tienes un proyecto de Node.js configurado y listo para empezar a escribir la lógica de la API.
+
+---
+
+### **Fase 2: Conexión a la Base de Datos y Creación del Modelo**
+
+Ahora configuraremos la conexión a la base de datos y crearemos la tabla para las tareas.
+
+#### **Paso 5: Configurar Variables de Entorno**
+
+Abre el archivo `.env` que creaste y añade la siguiente línea. **IMPORTANTE:** Deberás reemplazar el valor con la **URI de conexión** que obtengas de tu proyecto en Supabase o Clever Cloud.
+
+```env
+# .env
+DATABASE_URL="postgres://user:password@host:port/database"
+Nota de seguridad: Crea un archivo llamado .gitignore en la raíz de tu proyecto y añade .env dentro para evitar que tus credenciales se suban a un repositorio como GitHub.
+code
+Code
+# .gitignore
+.env
+node_modules/
+Paso 6: Crear la Tabla tareas
+Ve a la consola de SQL de Supabase o Clever Cloud y ejecuta la siguiente sentencia para crear la tabla donde se guardarán las tareas:
+code
+SQL
+CREATE TABLE tareas (
+    id SERIAL PRIMARY KEY,
+    titulo VARCHAR(255) NOT NULL,
+    descripcion TEXT,
+    completada BOOLEAN DEFAULT FALSE,
+    fecha_creacion TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+Paso 7: Configurar la Conexión en el Código
+Abre el archivo src/db.js y pega el siguiente código. Este archivo se encargará de establecer la conexión con la base de datos usando la variable de entorno que definiste.
+code
+JavaScript
+// src/db.js
+const { Pool } = require('pg');
+require('dotenv').config();
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  // Opcional: si usas Supabase, puede que necesites configurar SSL
+  // ssl: {
+  //   rejectUnauthorized: false
+  // }
+});
+
+module.exports = pool;```
+
+---
+
+### **Fase 3: Desarrollo de los Endpoints de la API**
+
+Esta es la parte central, donde creamos la lógica de nuestra API.
+
+#### **Paso 8: Implementar los Controladores (`task.controller.js`)**
+
+Los controladores contienen la lógica que se ejecuta cuando se recibe una petición. Abre `src/controllers/task.controller.js` y pega este código:
+
+```javascript
+// src/controllers/task.controller.js
+const pool = require('../db');
+
+const getAllTasks = async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM tareas ORDER BY id ASC');
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+const createTask = async (req, res) => {
+  const { titulo, descripcion } = req.body;
+  try {
+    const result = await pool.query(
+      'INSERT INTO tareas (titulo, descripcion) VALUES ($1, $2) RETURNING *',
+      [titulo, descripcion]
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+const updateTask = async (req, res) => {
+  const { id } = req.params;
+  const { titulo, descripcion, completada } = req.body;
+  try {
+    const result = await pool.query(
+      'UPDATE tareas SET titulo = $1, descripcion = $2, completada = $3 WHERE id = $4 RETURNING *',
+      [titulo, descripcion, completada, id]
+    );
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: 'Tarea no encontrada' });
+    }
+    res.json(result.rows[0]);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+const deleteTask = async (req, res) => {
+  const { id } = req.params;
+  try {
+    const result = await pool.query('DELETE FROM tareas WHERE id = $1', [id]);
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: 'Tarea no encontrada' });
+    }
+    res.sendStatus(204); // 204 No Content
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+module.exports = {
+  getAllTasks,
+  createTask,
+  updateTask,
+  deleteTask,
+};
+Paso 9: Definir las Rutas (task.routes.js)
+Las rutas asocian una URL y un método HTTP (GET, POST, etc.) con una función controladora. Abre src/routes/task.routes.js y pega esto:
+code
+JavaScript
+// src/routes/task.routes.js
+const { Router } = require('express');
+const {
+  getAllTasks,
+  createTask,
+  updateTask,
+  deleteTask,
+} = require('../controllers/task.controller');
+
+const router = Router();
+
+// Obtener todas las tareas
+router.get('/', getAllTasks);
+
+// Crear una nueva tarea
+router.post('/', createTask);
+
+// Actualizar una tarea
+router.put('/:id', updateTask);
+
+// Eliminar una tarea
+router.delete('/:id', deleteTask);
+
+module.exports = router;```
+
+#### **Paso 10: Configurar el Servidor Principal (`app.js`)**
+
+Finalmente, unimos todo en nuestro archivo principal. Abre `src/app.js` y añade el siguiente código:
+
+```javascript
+// src/app.js
+const express = require('express');
+const cors = require('cors');
+const taskRoutes = require('./routes/task.routes');
+
+const app = express();
+
+// Middlewares
+app.use(cors()); // Permite la comunicación entre dominios
+app.use(express.json()); // Permite al servidor entender JSON
+
+// Ruta de bienvenida
+app.get('/', (req, res) => {
+  res.send('Bienvenido a la API de Gestor de Tareas!');
+});
+
+// Rutas de la API
+app.use('/api/tareas', taskRoutes);
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`Servidor corriendo en el puerto ${PORT}`);
+});
+¡Listo para Probar!
+¡Has completado toda la configuración del backend! Para probarlo:
+Inicia el servidor: En tu terminal, dentro de la carpeta gestor-tareas-api, ejecuta:
+code
+Bash
+npm run dev
+Deberías ver el mensaje: Servidor corriendo en el puerto 3000.
+Prueba los Endpoints: Puedes usar una herramienta como Postman, Insomnia o incluso curl desde otra terminal para probar tu API:
+Obtener tareas (GET): curl http://localhost:3000/api/tareas
+Crear una tarea (POST):
+code
+Bash
+curl -X POST -H "Content-Type: application/json" -d '{"titulo":"Aprender Express", "descripcion":"Crear una API REST"}' http://localhost:3000/api/tareas
+Ahora tienes una API RESTful completamente funcional. El siguiente paso sería desplegarla en Render, o bien, comenzar a construir el frontend con Angular para consumirla.

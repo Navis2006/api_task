@@ -1,0 +1,86 @@
+Plan de Trabajo: Backend con Express.js
+El objetivo es construir una API RESTful que gestione las operaciones CRUD (Crear, Leer, Actualizar, Borrar) para las tareas.
+Fase 1: Configuración del Entorno y Estructura del Proyecto
+Inicialización del Proyecto:
+Crear una carpeta para el backend (ej. gestor-tareas-api).
+Dentro de la carpeta, ejecutar npm init -y para crear un archivo package.json.
+Instalación de Dependencias:
+Instalar las librerías necesarias:
+npm install express: Para el servidor web.
+npm install cors: Para permitir peticiones desde el frontend de Angular.
+npm install pg: El driver de PostgreSQL para conectar con Supabase o Clever Cloud.
+npm install dotenv: Para manejar variables de entorno (como las credenciales de la base de datos).
+Instalar una dependencia de desarrollo:
+npm install -D nodemon: Para reiniciar el servidor automáticamente al detectar cambios en el código.
+Creación de la Estructura de Carpetas:
+Crea una estructura organizada para mantener el código limpio:
+code
+Code
+/gestor-tareas-api
+├── src/
+│   ├── controllers/  // Lógica de las peticiones
+│   │   └── task.controller.js
+│   ├── routes/       // Definición de las rutas de la API
+│   │   └── task.routes.js
+│   ├── db.js         // Configuración de la conexión a la BD
+│   └── app.js        // Configuración principal de Express
+├── .env              // Archivo para variables de entorno
+└── package.json
+Configurar script de inicio:
+En package.json, añade un script para iniciar el servidor en modo de desarrollo:
+code
+JSON
+"scripts": {
+  "dev": "nodemon src/app.js"
+}
+Fase 2: Conexión a la Base de Datos y Creación del Modelo
+Crear Base de Datos en Supabase/Clever Cloud:
+Elige una plataforma y crea un nuevo proyecto de base de datos PostgreSQL.
+Obtén la URI de conexión.
+Configurar Variables de Entorno:
+En el archivo .env, guarda la URI de conexión:
+code
+Code
+DATABASE_URL="postgres://user:password@host:port/database"
+Establecer la Conexión (src/db.js):
+Configura el "pool" de conexiones de PostgreSQL usando la variable de entorno. Esto permitirá reutilizar conexiones y mejorar el rendimiento.
+Definir y Crear la Tabla tareas:
+Usa el editor SQL de tu proveedor de base de datos para ejecutar el siguiente comando y crear la tabla:
+code
+SQL
+CREATE TABLE tareas (
+    id SERIAL PRIMARY KEY,
+    titulo VARCHAR(255) NOT NULL,
+    descripcion TEXT,
+    completada BOOLEAN DEFAULT FALSE
+);
+Fase 3: Desarrollo de los Endpoints de la API
+Configurar Servidor Express (src/app.js):
+Importar express y cors.
+Usar los middlewares: cors() y express.json().
+Definir una ruta base para las tareas (ej. /api/tareas) y enlazarla con el archivo de rutas.
+Hacer que el servidor escuche en un puerto (ej. 3000).
+Crear los Controladores (src/controllers/task.controller.js):
+Define una función asíncrona para cada operación CRUD:
+getAllTasks: Ejecuta SELECT * FROM tareas.
+createTask: Recibe titulo y descripcion del req.body y ejecuta un INSERT.
+updateTask: Recibe el id de req.params y los datos del req.body. Ejecuta un UPDATE.
+deleteTask: Recibe el id de req.params y ejecuta un DELETE.
+Maneja los posibles errores y envía respuestas JSON con códigos de estado HTTP apropiados (200, 201, 404, 500).
+Definir las Rutas (src/routes/task.routes.js):
+Importar el router de Express y los controladores.
+Asociar cada método HTTP y ruta con su función controladora correspondiente:
+GET /: getAllTasks
+POST /: createTask
+PUT /:id: updateTask
+DELETE /:id: deleteTask
+Fase 4: Despliegue en Render
+Preparar para el Despliegue:
+Asegúrate de que el start script en package.json sea node src/app.js.
+Sube tu código a un repositorio de GitHub.
+Configurar en Render:
+Crea un nuevo "Web Service" y conéctalo a tu repositorio.
+Render detectará que es un proyecto de Node.js.
+Establece el comando de inicio: npm start.
+Configura las variables de entorno (la DATABASE_URL) en el panel de Render.
+Inicia el despliegue.
